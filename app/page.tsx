@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
@@ -233,7 +233,7 @@ export default function Home() {
 							🎁 1re réunion offerte (jusqu’à 3 h d’audio, export Word inclus) • Stockage UE
 						</div>
 						<div className="flex items-center justify-center gap-3">
-							<span className="bg-blue-600 text-white font-bold p-2.5 rounded-xl text-xl shadow-lg shadow-blue-500/30">⚖️</span>
+							<img src="/logo-mlabvox.png" alt="Logo M Lab Vox" className="h-12 w-12 rounded-xl object-contain bg-slate-950/60 p-1 border border-slate-700/70 shadow-lg shadow-blue-500/20" />
 							<h1 className="text-3xl md:text-4xl font-extrabold tracking-tight text-white">
 								M Lab Vox <span className="text-xs font-semibold px-2.5 py-1 bg-blue-500/20 text-blue-400 border border-blue-500/30 rounded-full align-middle">M DIGITAL LAB</span>
 							</h1>
@@ -384,7 +384,7 @@ export default function Home() {
 				<header className="flex flex-col md:flex-row md:items-center justify-between border-b border-slate-800 pb-6 gap-4">
 					<div>
 						<div className="flex items-center gap-3">
-							<span className="bg-blue-600 text-white font-bold p-2.5 rounded-xl text-lg shadow-lg shadow-blue-500/30">⚖️</span>
+							<img src="/logo-mlabvox.png" alt="Logo M Lab Vox" className="h-12 w-12 rounded-xl object-contain bg-slate-950/60 p-1 border border-slate-700/70 shadow-lg shadow-blue-500/20" />
 							<div>
 								<h1 className="text-3xl font-extrabold tracking-tight text-white flex items-center gap-2">
 									M Lab Vox <span className="text-xs font-semibold px-2.5 py-1 bg-blue-500/20 text-blue-400 border border-blue-500/30 rounded-full">M DIGITAL LAB</span>
