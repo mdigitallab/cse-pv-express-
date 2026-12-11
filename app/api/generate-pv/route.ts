@@ -130,7 +130,7 @@ export async function POST(req: NextRequest) {
 			);
 		}
 
-		if (!supabaseUrl || !supabaseAnonKey) {
+		if (!supabaseUrl || !supabaseAnonKey || !supabaseServiceRoleKey) {
 			return NextResponse.json(
 				{ error: 'Configuration Supabase incomplète sur le serveur.' },
 				{ status: 500 }
@@ -157,6 +157,49 @@ export async function POST(req: NextRequest) {
 				{ error: 'Session utilisateur invalide ou expirée.' },
 				{ status: 401 }
 			);
+		}
+
+		const adminClient = createClient(supabaseUrl, supabaseServiceRoleKey);
+
+		// Vérification du quota de l'utilisateur avant tout traitement
+		let { data: quota } = await adminClient
+			.from('user_quotas')
+			.select('*')
+			.eq('user_id', user.id)
+			.single();
+
+		if (!quota) {
+			const { data: createdQuota } = await adminClient
+				.from('user_quotas')
+				.insert({
+					user_id: user.id,
+					email: user.email,
+					plan: 'free_trial',
+					minutes_remaining: 180,
+					free_meetings_used: 0,
+				})
+				.select()
+				.single();
+			quota = createdQuota;
+		}
+
+		if (quota) {
+			if (quota.plan === 'free_trial' && quota.free_meetings_used >= 1) {
+				return NextResponse.json(
+					{
+						error: 'Votre 1re réunion offerte a déjà été utilisée. Souscrivez à un abonnement (Essentiel, Pro ou Grand CSE) ci-dessous pour continuer à générer vos PV.',
+					},
+					{ status: 403 }
+				);
+			}
+			if (quota.minutes_remaining <= 0) {
+				return NextResponse.json(
+					{
+						error: 'Votre crédit d’heures d’audio est épuisé. Choisissez un abonnement ou une recharge +4h ci-dessous pour continuer.',
+					},
+					{ status: 403 }
+				);
+			}
 		}
 
 		const body = await req.json();
@@ -212,6 +255,7 @@ ${attendees.map((a: AttendeeItem) => `- ${a.name}${a.role ? ` — ${a.role}` : '
 				: `Aucune liste de présents n'a été cochée : mentionne uniquement les noms et fonctions explicitement audibles dans l'audio sans en inventer.`;
 
 		const fileParts: any[] = [];
+		let totalEstimatedMinutes = 0;
 
 		for (let i = 0; i < audios.length; i++) {
 			const item = audios[i];
@@ -228,6 +272,10 @@ ${attendees.map((a: AttendeeItem) => `- ${a.name}${a.role ? ` — ${a.role}` : '
 			}
 
 			const arrayBuffer = await audioResponse.arrayBuffer();
+			// Estimation prudente de la durée (~1 Mo/min pour MP3/M4A standard, minimum 1 min)
+			const fileSizeMb = arrayBuffer.byteLength / (1024 * 1024);
+			totalEstimatedMinutes += Math.max(1, Math.round(fileSizeMb));
+
 			const mimeType = guessMimeType(
 				item.name,
 				item.url,
@@ -251,6 +299,16 @@ ${attendees.map((a: AttendeeItem) => `- ${a.name}${a.role ? ` — ${a.role}` : '
 					mimeType: readyFile?.mimeType || uploadedFile.mimeType || mimeType,
 				},
 			});
+		}
+
+		// Vérifier que l'audio ne dépasse pas le plafond de 180 min (3 h) pour l'offre d'essai
+		if (quota && quota.plan === 'free_trial' && totalEstimatedMinutes > 195) {
+			return NextResponse.json(
+				{
+					error: 'La durée de votre enregistrement dépasse la limite de 3 heures de la 1re réunion offerte. Souscrivez à un abonnement ci-dessous pour traiter cette séance.',
+				},
+				{ status: 403 }
+			);
 		}
 
 		const prompt = `Tu es un rédacteur professionnel spécialisé dans les procès-verbaux de réunions de Comité Social et Économique (CSE) en droit français.
@@ -298,6 +356,26 @@ Structure attendue :
 				{ error: 'Le modèle a renvoyé une réponse vide lors de la génération du PV.' },
 				{ status: 502 }
 			);
+		}
+
+		// Mise à jour du quota après génération réussie
+		if (quota) {
+			const isFreeTrial = quota.plan === 'free_trial';
+			const updatedMinutes = isFreeTrial
+				? 0
+				: Math.max(0, quota.minutes_remaining - totalEstimatedMinutes);
+			const updatedFreeMeetings = isFreeTrial
+				? quota.free_meetings_used + 1
+				: quota.free_meetings_used;
+
+			await adminClient
+				.from('user_quotas')
+				.update({
+					minutes_remaining: updatedMinutes,
+					free_meetings_used: updatedFreeMeetings,
+					updated_at: new Date().toISOString(),
+				})
+				.eq('user_id', user.id);
 		}
 
 		const pvText = cleanPvFormatting(rawPv);
