@@ -6,7 +6,7 @@ import { createClient, Session } from '@supabase/supabase-js';
 import { Document, Packer, Paragraph, TextRun, HeadingLevel } from 'docx';
 import { saveAs } from 'file-saver';
 import ParticipantsSelector, { SelectedAttendee } from './ParticipantsSelector';
-
+import { compressAudioToMp3 } from './compressAudio';
 const supabase = createClient(
 	process.env.NEXT_PUBLIC_SUPABASE_URL!,
 	process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
@@ -137,17 +137,19 @@ export default function Home() {
 			if (sessionError || !activeSession?.access_token) throw new Error('Session expirée ou non authentifiée. Veuillez vous reconnecter.');
 
 			const fileUrls: { url: string; mimeType: string; name: string; path: string }[] = [];
-			for (const file of files) {
-				const cleanName = `${activeSession.user.id}/${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
-				const { error: uploadError } = await supabase.storage.from('audios').upload(cleanName, file);
+	for (const file of files) {
+				// Compression automatique en MP3 léger (sauf petits MP3 < 15 Mo)
+				const optimizedFile = await compressAudioToMp3(file);
+
+				const cleanName = `${activeSession.user.id}/${Date.now()}_${optimizedFile.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+				const { error: uploadError } = await supabase.storage.from('audios').upload(cleanName, optimizedFile);
 				if (uploadError) throw new Error(`Erreur envoi audio vers le stockage : ${uploadError.message}`);
 				uploadedPaths.push(cleanName);
 
 				const { data: signedData, error: signedError } = await supabase.storage.from('audios').createSignedUrl(cleanName, 3600);
-				if (signedError || !signedData?.signedUrl) throw new Error(`Impossible de générer le lien sécurisé pour "${file.name}".`);
-				fileUrls.push({ url: signedData.signedUrl, mimeType: file.type || 'audio/mp4', name: file.name, path: cleanName });
+				if (signedError || !signedData?.signedUrl) throw new Error(`Impossible de générer le lien sécurisé pour "${optimizedFile.name}".`);
+				fileUrls.push({ url: signedData.signedUrl, mimeType: optimizedFile.type || 'audio/mp3', name: optimizedFile.name, path: cleanName });
 			}
-
 			const res = await fetch('/api/generate-pv', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${activeSession.access_token}` },
