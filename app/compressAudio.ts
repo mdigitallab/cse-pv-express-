@@ -4,6 +4,7 @@ export async function compressAudioToMp3(
 	file: File,
 	onProgress?: (label: string) => void
 ): Promise<File> {
+	// Si c'est déjà un petit MP3 (< 15 Mo), on ne perd pas de temps.
 	const isMp3 = file.type === 'audio/mpeg' || file.name.toLowerCase().endsWith('.mp3');
 	if (isMp3 && file.size < 15 * 1024 * 1024) {
 		return file;
@@ -11,8 +12,13 @@ export async function compressAudioToMp3(
 
 	onProgress?.('Chargement du compresseur audio...');
 
-	const { FFmpeg } = await import('@ffmpeg/ffmpeg');
-	const { fetchFile, toBlobURL } = await import('@ffmpeg/util');
+	// Chargement direct depuis le navigateur (contourne totalement le bug Turbopack).
+	const { FFmpeg } = await import(
+		/* webpackIgnore: true */ 'https://unpkg.com/@ffmpeg/ffmpeg@0.12.10/dist/esm/index.js' as string
+	);
+	const { fetchFile, toBlobURL } = await import(
+		/* webpackIgnore: true */ 'https://unpkg.com/@ffmpeg/util@0.12.1/dist/esm/index.js' as string
+	);
 
 	if (!ffmpegInstance) {
 		const ffmpeg = new FFmpeg();
