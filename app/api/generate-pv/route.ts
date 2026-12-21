@@ -391,7 +391,21 @@ Structure attendue :
 				: statusCode === 503
 					? 'Le modèle Gemini est temporairement surchargé (503 UNAVAILABLE). Réessaie dans un instant.'
 					: error?.message || 'Erreur interne lors de la génération du PV.';
+// Enregistrement automatique de l'erreur dans Supabase
+    try {
+      const { createClient } = await import('@supabase/supabase-js');
+      const supabaseAdmin = createClient(
+        process.env.NEXT_PUBLIC_SUPABASE_URL!,
+        process.env.SUPABASE_SERVICE_ROLE_KEY!
+      );
 
+      await supabaseAdmin.from('app_errors').insert({
+        user_email: 'inconnu',
+        error_message: `[${statusCode}] ${message}`,
+      });
+    } catch (logErr) {
+      console.error('Impossible de logger dans app_errors:', logErr);
+    }
 		return NextResponse.json(
 			{ error: message, code: statusCode },
 			{ status: statusCode >= 400 && statusCode < 600 ? statusCode : 500 }
