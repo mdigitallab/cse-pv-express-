@@ -20,15 +20,17 @@ export async function compressAudioToMp3(
 		/* webpackIgnore: true */ 'https://unpkg.com/@ffmpeg/util@0.12.1/dist/esm/index.js' as string
 	);
 
-	if (!ffmpegInstance) {
-		const ffmpeg = new FFmpeg();
-		const baseURL = 'https://unpkg.com/@ffmpeg/core@0.12.6/dist/umd';
-		await ffmpeg.load({
-			coreURL: await toBlobURL(`${baseURL}/ffmpeg-core.js`, 'text/javascript'),
-			wasmURL: await toBlobURL(`${baseURL}/ffmpeg-core.wasm`, 'application/wasm'),
-		});
-		ffmpegInstance = ffmpeg;
-	}
+if (!ffmpegInstance) {
+    const ffmpeg = new FFmpeg();
+    const baseURL = 'https://unpkg.com/@ffmpeg/core@0.12.6/dist/umd';
+    const ffmpegBaseURL = 'https://unpkg.com/@ffmpeg/ffmpeg@0.12.10/dist/esm';
+    await ffmpeg.load({
+      classWorkerURL: await toBlobURL(`${ffmpegBaseURL}/worker.js`, 'text/javascript'),
+      coreURL: await toBlobURL(`${baseURL}/ffmpeg-core.js`, 'text/javascript'),
+      wasmURL: await toBlobURL(`${baseURL}/ffmpeg-core.wasm`, 'application/wasm'),
+    });
+    ffmpegInstance = ffmpeg;
+  }
 
 	const inputExt = file.name.split('.').pop() || 'audio';
 	const inputName = `input.${inputExt}`;
