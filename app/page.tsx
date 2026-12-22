@@ -138,8 +138,11 @@ export default function Home() {
 
 			const fileUrls: { url: string; mimeType: string; name: string; path: string }[] = [];
 	for (const file of files) {
-				// Compression automatique en MP3 léger (sauf petits MP3 < 15 Mo)
-				const optimizedFile = await compressAudioToMp3(file);
+				if (file.size > 480 * 1024 * 1024) {
+					throw new Error(`Le fichier "${file.name}" dépasse 480 Mo (${Math.round(file.size / (1024 * 1024))} Mo). Veuillez le convertir en MP3 ou le découper avant de l'importer.`);
+				}
+
+		const optimizedFile = await compressAudioToMp3(file);
 
 				const cleanName = `${activeSession.user.id}/${Date.now()}_${optimizedFile.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
 				const { error: uploadError } = await supabase.storage.from('audios').upload(cleanName, optimizedFile);
