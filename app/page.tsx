@@ -148,7 +148,6 @@ export default function Home() {
 
 	const handleGenerate = async (e: React.FormEvent<HTMLFormElement>) => {
 		e.preventDefault();
-		e.preventDefault();
 		if (files.length === 0) {
 			setError('Veuillez sélectionner au moins un fichier audio.');
 			return;
@@ -277,7 +276,23 @@ export default function Home() {
 				<form onSubmit={handleGenerate} className="bg-slate-900/90 backdrop-blur border border-slate-800 p-6 md:p-8 rounded-2xl shadow-2xl space-y-6">
 					<h2 className="text-xl font-semibold text-slate-200 border-b border-slate-800 pb-3 flex items-center gap-2"><span>🎙️</span> Paramètres de la séance</h2>
 					<div className="grid grid-cols-1 md:grid-cols-2 gap-6"><div><label className="block text-sm font-medium text-slate-300 mb-2">Intitulé de la réunion</label><input type="text" value={title} onChange={(e) => setTitle(e.target.value)} className="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-slate-100 focus:outline-none focus:border-blue-500 transition" required /></div><div><label className="block text-sm font-medium text-slate-300 mb-2">Date de la séance</label><input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-slate-100 focus:outline-none focus:border-blue-500 transition" required /></div></div>
-					<div><label className="block text-sm font-medium text-slate-300 mb-2">Enregistrements audio (Sélectionnez un ou plusieurs fichiers MP3, WAV, M4A...)</label><div className="border-2 border-dashed border-slate-700 hover:border-blue-500 transition rounded-2xl p-6 bg-slate-950 text-center cursor-pointer"><input type="file" accept="audio/*" multiple onChange={(e) => setFiles(Array.from(e.target.files || []))} className="w-full text-sm text-slate-400 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-blue-600 file:text-white hover:file:bg-blue-700 cursor-pointer" required={files.length === 0} />{files.length > 0 && <p className="text-xs text-blue-400 mt-3 font-medium">{files.length} fichier(s) sélectionné(s) : {files.map((f) => f.name).join(', ')}</p>}</div></div>
+					<div>
+						<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
+							<label className="block text-sm font-medium text-slate-300">
+								Enregistrements audio (Sélectionnez un ou plusieurs fichiers MP3, WAV, M4A...)
+							</label>
+							<a
+								href="https://compresseur.mdigitallab.com"
+								className="text-xs font-semibold text-cyan-400 hover:text-cyan-300 underline shrink-0 transition"
+							>
+								Fichier trop lourd ? Compressez-le ici →
+							</a>
+						</div>
+						<div className="border-2 border-dashed border-slate-700 hover:border-blue-500 transition rounded-2xl p-6 bg-slate-950 text-center cursor-pointer">
+							<input type="file" accept="audio/*" multiple onChange={(e) => setFiles(Array.from(e.target.files || []))} className="w-full text-sm text-slate-400 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-blue-600 file:text-white hover:file:bg-blue-700 cursor-pointer" required={files.length === 0} />
+							{files.length > 0 && <p className="text-xs text-blue-400 mt-3 font-medium">{files.length} fichier(s) sélectionné(s) : {files.map((f) => f.name).join(', ')}</p>}
+						</div>
+					</div>
 					<ParticipantsSelector onSelectionChange={setSelectedAttendees} />
 					{error && <div className="p-4 bg-red-950/50 border border-red-800 text-red-300 rounded-xl text-sm">⚠️ {error}</div>}
 					<div className="flex items-start gap-2 my-4 p-3 bg-slate-800/80 border border-slate-700 rounded-lg text-left"><input id="rgpd-consent" type="checkbox" checked={hasConsented} onChange={(e) => setHasConsented(e.target.checked)} className="mt-1 h-4 w-4 rounded border-slate-500 text-blue-500 focus:ring-blue-500 cursor-pointer" required /><label htmlFor="rgpd-consent" className="text-xs text-slate-300 cursor-pointer leading-relaxed">En important cet enregistrement, je certifie agir au nom du CSE et avoir préalablement informé l’ensemble des participants de la réunion de l’enregistrement audio et de son traitement automatisé, conformément à notre <Link href="/confidentialite-cgv" target="_blank" className="text-blue-400 underline hover:text-blue-300">Politique de confidentialité (RGPD)</Link>.</label></div>
