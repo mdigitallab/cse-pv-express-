@@ -7,6 +7,7 @@ import { Document, Packer, Paragraph, TextRun, HeadingLevel } from 'docx';
 import { saveAs } from 'file-saver';
 import ParticipantsSelector, { SelectedAttendee } from './ParticipantsSelector';
 import { compressAudioToMp3 } from './compressAudio';
+
 const supabase = createClient(
 	process.env.NEXT_PUBLIC_SUPABASE_URL!,
 	process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
@@ -15,7 +16,7 @@ const supabase = createClient(
 const STRIPE_LINKS = {
 	essentiel: 'https://buy.stripe.com/fZubJ21DQbt8fdv2Y28g008',
 	pro: 'https://buy.stripe.com/14A6oIgyK7cS4yRfKO8g009',
-	grandCse: 'https://buy.stripe.com/bJe14o2HU0Ou7L34268g00a',
+	grandCse: 'https://buy.stripe.com/BJe14o2HU0Ou7L34268g00a',
 	recharge4h: 'https://buy.stripe.com/7sY14ofuG7cS3uNdCG8g00b',
 };
 
@@ -59,6 +60,35 @@ export default function Home() {
 
 		return () => subscription.unsubscribe();
 	}, []);
+
+	useEffect(() => {
+		if (!session) return;
+		const params = new URLSearchParams(window.location.search);
+		const audioPath = params.get('audio_path');
+		if (!audioPath) return;
+
+		async function loadTransferredAudio() {
+			const { data, error: downloadError } = await supabase.storage
+				.from('audio-transfers')
+				.download(audioPath!);
+
+			if (downloadError) {
+				setError(`Impossible de récupérer l'audio transféré : ${downloadError.message}`);
+				return;
+			}
+
+			if (data) {
+				const fichierAudio = new File([data], audioPath!, { type: 'audio/mpeg' });
+				setFiles((prev) => [...prev, fichierAudio]);
+				setAuthSuccess('Fichier audio compressé importé automatiquement depuis le compresseur !');
+
+				await supabase.storage.from('audio-transfers').remove([audioPath!]);
+				window.history.replaceState({}, '', window.location.pathname);
+			}
+		}
+
+		loadTransferredAudio();
+	}, [session]);
 
 	const handleAuthSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
 		e.preventDefault();
@@ -118,6 +148,7 @@ export default function Home() {
 
 	const handleGenerate = async (e: React.FormEvent<HTMLFormElement>) => {
 		e.preventDefault();
+		e.preventDefault();
 		if (files.length === 0) {
 			setError('Veuillez sélectionner au moins un fichier audio.');
 			return;
@@ -137,13 +168,12 @@ export default function Home() {
 			if (sessionError || !activeSession?.access_token) throw new Error('Session expirée ou non authentifiée. Veuillez vous reconnecter.');
 
 			const fileUrls: { url: string; mimeType: string; name: string; path: string }[] = [];
-	for (const file of files) {
+			for (const file of files) {
 				if (file.size > 480 * 1024 * 1024) {
 					throw new Error(`Le fichier "${file.name}" dépasse 480 Mo (${Math.round(file.size / (1024 * 1024))} Mo). Veuillez le convertir en MP3 ou le découper avant de l'importer.`);
 				}
 
-		const optimizedFile = await compressAudioToMp3(file);
-
+				const optimizedFile = await compressAudioToMp3(file);
 				const cleanName = `${activeSession.user.id}/${Date.now()}_${optimizedFile.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
 				const { error: uploadError } = await supabase.storage.from('audios').upload(cleanName, optimizedFile);
 				if (uploadError) throw new Error(`Erreur envoi audio vers le stockage : ${uploadError.message}`);
@@ -247,7 +277,7 @@ export default function Home() {
 				<form onSubmit={handleGenerate} className="bg-slate-900/90 backdrop-blur border border-slate-800 p-6 md:p-8 rounded-2xl shadow-2xl space-y-6">
 					<h2 className="text-xl font-semibold text-slate-200 border-b border-slate-800 pb-3 flex items-center gap-2"><span>🎙️</span> Paramètres de la séance</h2>
 					<div className="grid grid-cols-1 md:grid-cols-2 gap-6"><div><label className="block text-sm font-medium text-slate-300 mb-2">Intitulé de la réunion</label><input type="text" value={title} onChange={(e) => setTitle(e.target.value)} className="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-slate-100 focus:outline-none focus:border-blue-500 transition" required /></div><div><label className="block text-sm font-medium text-slate-300 mb-2">Date de la séance</label><input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-slate-100 focus:outline-none focus:border-blue-500 transition" required /></div></div>
-					<div><label className="block text-sm font-medium text-slate-300 mb-2">Enregistrements audio (Sélectionnez un ou plusieurs fichiers MP3, WAV, M4A...)</label><div className="border-2 border-dashed border-slate-700 hover:border-blue-500 transition rounded-2xl p-6 bg-slate-950 text-center cursor-pointer"><input type="file" accept="audio/*" multiple onChange={(e) => setFiles(Array.from(e.target.files || []))} className="w-full text-sm text-slate-400 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-blue-600 file:text-white hover:file:bg-blue-700 cursor-pointer" required />{files.length > 0 && <p className="text-xs text-blue-400 mt-3 font-medium">{files.length} fichier(s) sélectionné(s) : {files.map((f) => f.name).join(', ')}</p>}</div></div>
+					<div><label className="block text-sm font-medium text-slate-300 mb-2">Enregistrements audio (Sélectionnez un ou plusieurs fichiers MP3, WAV, M4A...)</label><div className="border-2 border-dashed border-slate-700 hover:border-blue-500 transition rounded-2xl p-6 bg-slate-950 text-center cursor-pointer"><input type="file" accept="audio/*" multiple onChange={(e) => setFiles(Array.from(e.target.files || []))} className="w-full text-sm text-slate-400 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-blue-600 file:text-white hover:file:bg-blue-700 cursor-pointer" required={files.length === 0} />{files.length > 0 && <p className="text-xs text-blue-400 mt-3 font-medium">{files.length} fichier(s) sélectionné(s) : {files.map((f) => f.name).join(', ')}</p>}</div></div>
 					<ParticipantsSelector onSelectionChange={setSelectedAttendees} />
 					{error && <div className="p-4 bg-red-950/50 border border-red-800 text-red-300 rounded-xl text-sm">⚠️ {error}</div>}
 					<div className="flex items-start gap-2 my-4 p-3 bg-slate-800/80 border border-slate-700 rounded-lg text-left"><input id="rgpd-consent" type="checkbox" checked={hasConsented} onChange={(e) => setHasConsented(e.target.checked)} className="mt-1 h-4 w-4 rounded border-slate-500 text-blue-500 focus:ring-blue-500 cursor-pointer" required /><label htmlFor="rgpd-consent" className="text-xs text-slate-300 cursor-pointer leading-relaxed">En important cet enregistrement, je certifie agir au nom du CSE et avoir préalablement informé l’ensemble des participants de la réunion de l’enregistrement audio et de son traitement automatisé, conformément à notre <Link href="/confidentialite-cgv" target="_blank" className="text-blue-400 underline hover:text-blue-300">Politique de confidentialité (RGPD)</Link>.</label></div>
@@ -266,7 +296,8 @@ export default function Home() {
 						<strong>Astuce accès direct :</strong> Installez <strong>M Lab Vox</strong> comme une application sur votre ordinateur ou téléphone (icône d’installation tout à droite de la barre d’adresse sur Chrome/Edge, ou <em>« Sur l’écran d’accueil »</em> sur mobile) pour y accéder en un clic.
 					</p>
 				</div>
-			</div>{renderFooter()}
+			</div>
+			{renderFooter()}
 		</main>
 	);
 }
